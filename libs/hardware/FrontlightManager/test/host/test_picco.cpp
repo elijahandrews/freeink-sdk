@@ -17,8 +17,8 @@ void testBrightnessRamp(FrontlightManager& light) {
     light.setColorTemperature(warmth);
     light.setBrightness(1);
     const auto minimum = setting();
-    if (warmth == 0) assert((minimum == LightSetting{1, 0, 24, 0}));
-    if (warmth == 100) assert((minimum == LightSetting{0, 5, 0, 31}));
+    if (warmth == 0) assert((minimum == LightSetting{1, 0, 3, 0}));
+    if (warmth == 100) assert((minimum == LightSetting{0, 1, 0, 3}));
     const auto start = fakeNow;
     std::array<LightSetting, 100> ramp{};
     unsigned changes = 1;
@@ -29,6 +29,12 @@ void testBrightnessRamp(FrontlightManager& light) {
       if (percent > 1) {
         const auto& previous = ramp[percent - 2];
         if (setting() != previous) ++changes;
+        if (percent <= 10) {
+          assert(setting() != previous);
+          for (size_t field = 0; field < previous.size(); ++field) {
+            assert(setting()[field] >= previous[field]);
+          }
+        }
         for (unsigned channel = 0; channel < 2; ++channel) {
           assert(std::abs(int(setting()[channel]) - int(previous[channel])) <= 4);
         }
@@ -44,6 +50,9 @@ void testBrightnessRamp(FrontlightManager& light) {
       if (warmth == 0) assert(Wire.regs[4] == 0 && !(Wire.regs[0] & 2));
       if (warmth == 100) assert(Wire.regs[3] == 0 && !(Wire.regs[0] & 4));
     }
+    if (warmth == 0) assert((ramp[9] == LightSetting{4, 0, 26, 0}));
+    if (warmth == 50) assert((ramp[9] == LightSetting{1, 2, 11, 18}));
+    if (warmth == 100) assert((ramp[9] == LightSetting{0, 10, 0, 31}));
     assert(changes >= 90);  // previously only eight settings across the whole slider
     if (warmth == 0) assert((setting() == LightSetting{177, 0, 31, 0}));
     if (warmth == 50) assert((setting() == LightSetting{152, 163, 31, 31}));

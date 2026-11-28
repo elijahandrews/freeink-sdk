@@ -532,7 +532,11 @@ void FrontlightManager::applyPicco() {
   if (!_i2cConfigured && !configurePicco()) return;
 
   // Spend more of the slider on low light, where a change is easiest to see.
-  const float brightness = (_brightness - 1) / 99.0f;
+  // Below 10%, scale the PWM and current of that warmth's 10% setting together.
+  // A fixed endpoint lets both controls rise smoothly into the calibrated curve.
+  constexpr uint8_t nightRampEnd = 10;
+  const float nightScale = std::min(_brightness, nightRampEnd) / static_cast<float>(nightRampEnd);
+  const float brightness = (std::max(_brightness, nightRampEnd) - 1) / 99.0f;
   const float step = 9.0f * brightness * std::sqrt(brightness);
   const float warmth = (9 * _warmPercent) / 100.0f;
   const int b = step >= 9 ? 8 : static_cast<int>(step);
@@ -542,7 +546,7 @@ void FrontlightManager::applyPicco() {
   const auto blend = [&](int field) {
     const float lo = (1 - bf) * PICCO_FL_LUT[w][b][field] + bf * PICCO_FL_LUT[w][b + 1][field];
     const float hi = (1 - bf) * PICCO_FL_LUT[w + 1][b][field] + bf * PICCO_FL_LUT[w + 1][b + 1][field];
-    return static_cast<uint8_t>((1 - wf) * lo + wf * hi + 0.5f);
+    return static_cast<uint8_t>(((1 - wf) * lo + wf * hi) * nightScale + 0.5f);
   };
   // Both channels stay on (PWM >= 1) for warmth 1-99%; a channel switches off
   // only at 0% (warm) or 100% (cool). Even PWM 1 / current 0 is visibly lit,
