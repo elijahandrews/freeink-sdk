@@ -532,10 +532,10 @@ void FrontlightManager::applyPicco() {
   if (!_i2cConfigured && !configurePicco()) return;
 
   // Spend more of the slider on low light, where a change is easiest to see.
-  // Below 10%, scale the PWM and current of that warmth's 10% setting together.
-  // A fixed endpoint lets both controls rise smoothly into the calibrated curve.
-  constexpr uint8_t nightRampEnd = 10;
-  const float nightScale = std::min(_brightness, nightRampEnd) / static_cast<float>(nightRampEnd);
+  // Scale the PWM and current from the lowest lit register settings at 1%
+  // to the calibrated 25% point. Active channels keep PWM >= 1 below.
+  constexpr uint8_t nightRampEnd = 25;
+  const float nightScale = (std::min(_brightness, nightRampEnd) - 1) / static_cast<float>(nightRampEnd - 1);
   const float brightness = (std::max(_brightness, nightRampEnd) - 1) / 99.0f;
   const float step = 9.0f * brightness * std::sqrt(brightness);
   const float warmth = (9 * _warmPercent) / 100.0f;
